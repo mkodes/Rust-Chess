@@ -1,0 +1,19 @@
+[package]
+name = "chess-ai"
+version = "0.1.0"
+edition = "2021"
+description = "Chess with a GUI (egui) and a bot with 3 difficulty levels"
+
+[dependencies]
+eframe = "0.29"
+egui = "0.29"
+# SVG rasterizer for the embedded piece artwork (pure Rust).
+resvg = "0.45"
+usvg = "0.45"
+# GIF encoding + palette quantisation for replay exports (pure Rust).
+gif = "0.13"
+color_quant = "1.1"
+
+[profile.release]
+opt-level = 3
+lto = true

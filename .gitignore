@@ -1,0 +1,11 @@
+/target
+rustup-init.exe
+
+# Written by the in-app "Export GIF" button (and replay_cli) at runtime.
+chess_replay.gif
+
+# Tooling / scratch directories and files.
+.unsloth-packages/
+.unsloth_attachments/
+studio_exec_*.py
+check_frame_*.png
