@@ -3,6 +3,8 @@
 A complete chess game written in Rust with a graphical interface built on
 [egui](https://github.com/emilk/egui) / [eframe](https://github.com/emilk/eframe).
 
+**For a web-based version go [here](https://chessrust.vercel.app)**
+
 ## Features
 
 - Full chess rules: castling, en passant, pawn promotion (with a chooser
