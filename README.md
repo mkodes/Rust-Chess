@@ -33,22 +33,30 @@ and used under the licenses stated there.
 
 ## Running
 
+Download the zip then cd into that directory with:
+
 ```sh
-cargo run --release
+cd <path-to-folder>/Rust-Chess-main
+```
+
+Then execute this to run the game:
+
+```sh
+cargo run --bin chess-ai
 ```
 
 > Use `--release`: the Hard bot relies on the optimizer to search deeply.
 
-### In the browser
+## Replay feature
+To replay a game, either export the game within the chess game or use the replay-cli binary like so:
+```sh
+cargo run --bin replay-cli <positions-txt-file> <output-gif-name>
+```
 
-The same game also compiles to WebAssembly (`wasm32-unknown-unknown`). The
-sibling `chess-rust-web` project builds it and serves it on a single page.
-
-## Exporting a replay
-
-**Export GIF** saves the game so far as `chess_replay.gif` in your Downloads
-folder (`chess_replay (1).gif`, ... if that name is taken). In the browser it is
-an ordinary download, so it goes wherever the browser puts those.
+For example:
+```sh
+cargo run --bin replay-cli positions.txt game_replay.gif
+```
 
 ## Tests
 
