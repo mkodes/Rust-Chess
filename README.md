@@ -73,7 +73,9 @@ cargo test --release
 |----------------|-------------------------------------------------------|
 | `src/engine.rs`| Board representation, move generation, legality, FEN, perft |
 | `src/ai.rs`    | Bot: negamax + alpha-beta + quiescence, 3 difficulties |
+| `src/replay.rs`| Off-screen board rendering and GIF export             |
 | `src/main.rs`  | egui/eframe GUI                                       |
+| `src/web.rs`   | Browser entry point, Web Worker and GIF download      |
 
 ## Controls
 

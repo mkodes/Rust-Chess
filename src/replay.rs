@@ -10,7 +10,6 @@ use color_quant::NeuQuant;
 use gif::{DisposalMethod, Encoder, Frame, Repeat};
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::fs::File;
 use std::io;
 use std::path::Path;
 
@@ -256,17 +255,60 @@ pub fn render_frame(
 
 /// Render `positions` (with the move that led to each one highlighted) as an
 /// infinitely looping GIF and write it to `path`.
-///
-/// A global 256-colour palette is trained with NeuQuant on a handful of
-/// evenly spaced frames; each stored frame is then reduced to the bounding
-/// box of pixels that changed since the previous frame, which keeps the file
-/// small.
 pub fn export_gif(
     path: &Path,
     positions: &[GameState],
     last_moves: &[Option<Move>],
     opts: &GifOptions,
 ) -> io::Result<()> {
+    std::fs::write(path, encode_gif(positions, last_moves, opts)?)
+}
+
+/// Render `positions` as an infinitely looping GIF and save it as
+/// `chess_replay.gif` in the user's Downloads folder. Earlier exports are
+/// kept: a taken name becomes `chess_replay (1).gif`, and so on.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn export_gif_to_downloads(
+    positions: &[GameState],
+    last_moves: &[Option<Move>],
+    opts: &GifOptions,
+) -> io::Result<std::path::PathBuf> {
+    let dir = dirs::download_dir().ok_or_else(|| {
+        io::Error::new(io::ErrorKind::NotFound, "could not find the Downloads folder")
+    })?;
+    save_unique(&dir, &encode_gif(positions, last_moves, opts)?)
+}
+
+/// Write `bytes` to the first free `chess_replay*.gif` name in `dir`.
+#[cfg(not(target_arch = "wasm32"))]
+fn save_unique(dir: &Path, bytes: &[u8]) -> io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    let mut n = 0;
+    loop {
+        let path = dir.join(match n {
+            0 => "chess_replay.gif".to_string(),
+            _ => format!("chess_replay ({n}).gif"),
+        });
+        match std::fs::File::create_new(&path) {
+            Ok(mut file) => return file.write_all(bytes).map(|()| path),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Render `positions` (with the move that led to each one highlighted) as an
+/// infinitely looping GIF, returned as the bytes of the file.
+///
+/// A global 256-colour palette is trained with NeuQuant on a handful of
+/// evenly spaced frames; each stored frame is then reduced to the bounding
+/// box of pixels that changed since the previous frame, which keeps the file
+/// small.
+pub fn encode_gif(
+    positions: &[GameState],
+    last_moves: &[Option<Move>],
+    opts: &GifOptions,
+) -> io::Result<Vec<u8>> {
     if positions.is_empty() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "no positions to export"));
     }
@@ -307,8 +349,8 @@ pub fn export_gif(
         }
     }
 
-    let file = File::create(path)?;
-    let mut enc = Encoder::new(file, w as u16, w as u16, &palette)
+    let mut out = Vec::new();
+    let mut enc = Encoder::new(&mut out, w as u16, w as u16, &palette)
         .map_err(|e| io::Error::other(e))?;
     enc.set_repeat(Repeat::Infinite).map_err(io::Error::other)?;
 
@@ -373,5 +415,32 @@ pub fn export_gif(
         }).map_err(io::Error::other)?;
         prev = indices;
     }
-    Ok(())
+    drop(enc); // writes the GIF trailer
+    Ok(out)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saving_never_overwrites_an_earlier_export() {
+        let dir = std::env::temp_dir().join(format!("chess-ai-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = save_unique(&dir, b"one").unwrap();
+        let second = save_unique(&dir, b"two").unwrap();
+        assert_eq!(first, dir.join("chess_replay.gif"));
+        assert_eq!(second, dir.join("chess_replay (1).gif"));
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        assert_eq!(std::fs::read(&second).unwrap(), b"two");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn encoded_gif_is_complete() {
+        let opts = GifOptions { square: 20, ..Default::default() };
+        let gif = encode_gif(&[GameState::new()], &[None], &opts).unwrap();
+        assert!(gif.starts_with(b"GIF89a"));
+        assert_eq!(gif.last(), Some(&0x3B));
+    }
 }
