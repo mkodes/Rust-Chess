@@ -47,6 +47,17 @@ cargo run --bin chess-ai
 
 > Use `--release`: the Hard bot relies on the optimizer to search deeply.
 
+## Replay feature
+To replay a game, either export the game within the chess game or use the replay-cli binary like so:
+```sh
+cargo run --bin replay-cli <positions-txt-file> <output-gif-name.
+```
+
+For example:
+```sh
+cargo run --bin replay-cli positions.txt game_replay.gif
+```
+
 ## Tests
 
 The move generator is validated against the standard perft suite
