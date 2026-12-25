@@ -33,8 +33,16 @@ and used under the licenses stated there.
 
 ## Running
 
+Download the zip then cd into that directory with:
+
 ```sh
-cargo run --release
+cd <path-to-folder>/Rust-Chess-main
+```
+
+Then execute this to run the game:
+
+```sh
+cargo run --bin chess-ai
 ```
 
 > Use `--release`: the Hard bot relies on the optimizer to search deeply.
