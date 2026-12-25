@@ -39,6 +39,17 @@ cargo run --release
 
 > Use `--release`: the Hard bot relies on the optimizer to search deeply.
 
+### In the browser
+
+The same game also compiles to WebAssembly (`wasm32-unknown-unknown`). The
+sibling `chess-rust-web` project builds it and serves it on a single page.
+
+## Exporting a replay
+
+**Export GIF** saves the game so far as `chess_replay.gif` in your Downloads
+folder (`chess_replay (1).gif`, ... if that name is taken). In the browser it is
+an ordinary download, so it goes wherever the browser puts those.
+
 ## Tests
 
 The move generator is validated against the standard perft suite
@@ -54,7 +65,9 @@ cargo test --release
 |----------------|-------------------------------------------------------|
 | `src/engine.rs`| Board representation, move generation, legality, FEN, perft |
 | `src/ai.rs`    | Bot: negamax + alpha-beta + quiescence, 3 difficulties |
+| `src/replay.rs`| Off-screen board rendering and GIF export             |
 | `src/main.rs`  | egui/eframe GUI                                       |
+| `src/web.rs`   | Browser entry point, Web Worker and GIF download      |
 
 ## Controls
 

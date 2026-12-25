@@ -13,6 +13,23 @@ usvg = "0.45"
 # GIF encoding + palette quantisation for replay exports (pure Rust).
 gif = "0.13"
 color_quant = "1.1"
+# Drop-in std::time replacement that also works in the browser.
+web-time = "1.1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Locates the user's Downloads folder.
+# (v6 needs dlltool, which the windows-gnu toolchain does not bundle.)
+dirs = "5"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Blob", "BlobPropertyBag", "Document", "Element", "HtmlAnchorElement",
+    "HtmlCanvasElement", "HtmlElement", "MessageEvent", "Url", "Window",
+    "Worker", "WorkerOptions", "WorkerType",
+] }
 
 [profile.release]
 opt-level = 3

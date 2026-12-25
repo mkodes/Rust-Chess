@@ -3,15 +3,19 @@
 //! "no background", 3rd-letter-"t" SVGs from Wikimedia Commons), embedded
 //! at compile time and rasterized at startup with resvg.
 
+#[cfg(target_arch = "wasm32")]
+mod web;
+
 use chess_ai::ai::Difficulty;
 use chess_ai::engine::{
     apply_move, game_result, in_check, king_square, legal_moves, side_to_move, square_name,
     Color, GameResult, GameState, Kind, Move,
 };
-use chess_ai::replay::{self, GifOptions};
+use chess_ai::replay;
+#[cfg(not(target_arch = "wasm32"))]
+use chess_ai::replay::GifOptions;
 use eframe::egui;
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::mpsc;
 
 const LIGHT: egui::Color32 = egui::Color32::from_rgb(240, 217, 181);
@@ -23,6 +27,12 @@ fn hint_color() -> egui::Color32 { egui::Color32::from_rgba_unmultiplied(20, 90,
 fn capture_hint_color() -> egui::Color32 { egui::Color32::from_rgba_unmultiplied(20, 20, 20, 110) }
 
 struct ChessApp {
+    /// Lets background threads wake the UI when they finish.
+    #[cfg(not(target_arch = "wasm32"))]
+    ctx: egui::Context,
+    /// Browsers have no threads here, so a Web Worker does the slow work.
+    #[cfg(target_arch = "wasm32")]
+    worker: web::BackgroundWorker,
     state: GameState,
     /// (position before the move, the move itself) — used by Undo.
     history: Vec<(GameState, Option<Move>)>,
@@ -39,7 +49,8 @@ struct ChessApp {
     result: Option<GameResult>,
     piece_textures: HashMap<(Color, Kind), egui::TextureHandle>,
     /// Receiver for the GIF replay, rendered on a background thread.
-    gif_rx: Option<mpsc::Receiver<Result<PathBuf, String>>>,
+    /// Yields a description of where the file went.
+    gif_rx: Option<mpsc::Receiver<Result<String, String>>>,
     /// Status line shown after a GIF export finished (or failed).
     gif_message: Option<String>,
 }
@@ -48,6 +59,10 @@ impl ChessApp {
     fn new(ctx: egui::Context) -> ChessApp {
         let app = ChessApp {
             piece_textures: load_piece_textures(&ctx),
+            #[cfg(target_arch = "wasm32")]
+            worker: web::BackgroundWorker::new(ctx),
+            #[cfg(not(target_arch = "wasm32"))]
+            ctx,
             state: GameState::new(),
             history: Vec::new(),
             selected: None,
@@ -85,14 +100,21 @@ impl ChessApp {
 
     fn start_bot(&mut self) {
         if !matches!(self.result, None) { return; }
-        let state = self.state.clone();
-        let difficulty = self.difficulty;
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            if let Some(mv) = chess_ai::ai::choose_move(&state, difficulty) {
-                let _ = tx.send(mv);
-            }
-        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let state = self.state.clone();
+            let difficulty = self.difficulty;
+            let ctx = self.ctx.clone();
+            std::thread::spawn(move || {
+                if let Some(mv) = chess_ai::ai::choose_move(&state, difficulty) {
+                    let _ = tx.send(mv);
+                }
+                ctx.request_repaint();
+            });
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.worker.choose_move(&self.state, self.difficulty, tx);
         self.bot_rx = Some(rx);
     }
 
@@ -131,14 +153,20 @@ impl ChessApp {
 
         self.gif_message = None;
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let dir = std::env::current_dir().unwrap_or_default();
-            let path = dir.join("chess_replay.gif");
-            let result = replay::export_gif(&path, &positions, &last_moves, &GifOptions::default())
-                .map(|()| path)
-                .map_err(|e| format!("{e}"));
-            let _ = tx.send(result);
-        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let ctx = self.ctx.clone();
+            std::thread::spawn(move || {
+                let result =
+                    replay::export_gif_to_downloads(&positions, &last_moves, &GifOptions::default())
+                        .map(|path| path.display().to_string())
+                        .map_err(|e| e.to_string());
+                let _ = tx.send(result);
+                ctx.request_repaint();
+            });
+        }
+        #[cfg(target_arch = "wasm32")]
+        self.worker.export_gif(&positions, &last_moves, tx);
         self.gif_rx = Some(rx);
     }
 
@@ -146,9 +174,9 @@ impl ChessApp {
     fn poll_gif(&mut self) {
         let Some(rx) = self.gif_rx.as_ref() else { return };
         match rx.try_recv() {
-            Ok(Ok(path)) => {
+            Ok(Ok(saved_to)) => {
                 self.gif_rx = None;
-                self.gif_message = Some(format!("Saved: {}", path.display()));
+                self.gif_message = Some(format!("Saved: {saved_to}"));
             }
             Ok(Err(e)) => {
                 self.gif_rx = None;
@@ -256,7 +284,7 @@ impl ChessApp {
         if in_check(&self.state, side) { format!("{who} — CHECK!") } else { who.to_string() }
     }
 
-    fn status_color(&self) -> egui::Color32 {
+    fn status_color(&self, visuals: &egui::Visuals) -> egui::Color32 {
         match &self.result {
             Some(GameResult::Checkmate(w)) if *w == self.player_color => egui::Color32::from_rgb(40, 160, 40),
             Some(GameResult::Checkmate(_)) => egui::Color32::from_rgb(200, 60, 60),
@@ -264,7 +292,7 @@ impl ChessApp {
             None => {
                 let side = side_to_move(&self.state);
                 if in_check(&self.state, side) { egui::Color32::from_rgb(220, 60, 60) }
-                else { egui::Color32::from_rgb(60, 60, 60) }
+                else { visuals.text_color() }
             }
         }
     }
@@ -453,7 +481,7 @@ impl eframe::App for ChessApp {
                 ui.separator();
                 ui.add_space(14.0);
 
-                ui.colored_label(self.status_color(), self.status_text());
+                ui.colored_label(self.status_color(ui.visuals()), self.status_text());
                 if self.bot_rx.is_some() { ui.spinner(); }
             });
             ui.add_space(6.0);
@@ -515,6 +543,12 @@ impl eframe::App for ChessApp {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    web::start();
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

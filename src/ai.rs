@@ -4,7 +4,7 @@
 use crate::engine::{
     apply_move, in_check, legal_moves, Color, GameState, Kind, Move,
 };
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use web_time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Difficulty { Easy, Medium, Hard }
