@@ -47,6 +47,11 @@ cargo run --release --bin chess-ai
 
 > Use `--release`: the Hard bot relies on the optimizer to search deeply.
 
+### In the browser
+
+The same game also compiles to WebAssembly (`wasm32-unknown-unknown`). The
+sibling `chess-rust-web` project builds it and serves it on a single page.
+
 ## Replay feature
 To replay a game, either export the game within the chess game or use the `replay_cli` binary like so:
 ```sh
@@ -57,6 +62,10 @@ For example:
 ```sh
 cargo run --release --bin replay_cli positions.txt game_replay.gif
 ```
+
+**Export GIF** in the game saves `chess_replay.gif` to your Downloads folder
+(`chess_replay (1).gif`, ... if that name is taken). In the browser it is an
+ordinary download, so it goes wherever the browser puts those.
 
 ## Tests
 
