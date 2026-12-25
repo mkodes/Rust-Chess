@@ -50,7 +50,7 @@ cargo run --bin chess-ai
 ## Replay feature
 To replay a game, either export the game within the chess game or use the replay-cli binary like so:
 ```sh
-cargo run --bin replay-cli <positions-txt-file> <output-gif-name.
+cargo run --bin replay-cli <positions-txt-file> <output-gif-name>
 ```
 
 For example:
